@@ -1,0 +1,552 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#111827">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icons/icon-192.png" type="image/png">
+<title>SSA Soluciones - Hoja de Servicio (PWA)</title>
+<style>
+  :root {
+    --primary: #111827;
+    --accent: #374151;
+    --section-bg: #e5e7eb;
+    --section-text: #111827;
+    --font-family: 'Segoe UI', Arial, sans-serif;
+    --font-size-base: 12.5px;
+    --font-size-title: 22px;
+    --watermark-opacity: 0.16;
+    --watermark-size: 62%;
+    --bg: #f3f4f6;
+    --border: #9ca3af;
+    --text: #111827;
+  }
+  * { box-sizing: border-box; font-family: var(--font-family); }
+  body { margin: 0; background: var(--bg); color: var(--text); }
+
+  .toolbar {
+    background: #111827; color: #fff; padding: 9px 14px;
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;
+    position: sticky; top: 0; z-index: 500;
+  }
+  .toolbar h1 { margin: 0; font-size: 14.5px; font-weight: 700; letter-spacing: 0.4px; }
+  .status-chip { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: rgba(255,255,255,0.16); }
+  .actions { display: flex; flex-wrap: wrap; gap: 6px; }
+  .btn { border: none; padding: 6px 10px; border-radius: 5px; cursor: pointer; font-size: 12px; font-weight: 700; }
+  .btn-new { background: #2563eb; color: #fff; }
+  .btn-save { background: #15803d; color: #fff; }
+  .btn-sync { background: #0284c7; color: #fff; }
+  .btn-wa { background: #16a34a; color: #fff; }
+  .btn-print { background: #fff; color: #111827; }
+  .btn-admin { background: #4b5563; color: #fff; }
+  .btn-del { background: #b91c1c; color: #fff; }
+  .btn-sm { padding: 4px 8px; font-size: 11px; }
+
+  .layout { max-width: 1240px; margin: 14px auto; padding: 0 12px; display: grid; grid-template-columns: 1fr 310px; gap: 14px; }
+  @media (max-width: 960px) { .layout { grid-template-columns: 1fr; } }
+
+  .sheet {
+    position: relative; overflow: hidden; background: #fff; padding: 22px 26px;
+    border: 1px solid #d1d5db; font-size: var(--font-size-base);
+  }
+  .sheet > *:not(.watermark-layer) { position: relative; z-index: 1; }
+  .watermark-layer {
+    position: absolute; inset: 0; z-index: 0; pointer-events: none;
+    display: none; align-items: center; justify-content: center; padding: 18px;
+  }
+  .watermark-layer.active { display: flex; }
+  .watermark-layer img {
+    width: var(--watermark-size); height: var(--watermark-size);
+    max-width: 100%; max-height: 100%; object-fit: contain; opacity: var(--watermark-opacity);
+  }
+
+  .sheet-header {
+    display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px;
+    border-bottom: 2px solid #111827; padding-bottom: 10px; margin-bottom: 12px;
+  }
+  .brand-title { margin: 0; font-size: var(--font-size-title); font-weight: 800; letter-spacing: 0.4px; }
+  .doc-badge {
+    display: inline-block; background: #1f2937; color: #fff; font-size: 11px; font-weight: 700;
+    padding: 5px 12px; border-radius: 5px; letter-spacing: 0.8px; text-transform: uppercase;
+  }
+  .meta-line { font-size: 11.5px; line-height: 1.45; margin-top: 4px; }
+  .folio-box { text-align: right; min-width: 220px; font-size: 12px; }
+  .folio-row { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-bottom: 4px; }
+  .folio-row input, .folio-row select {
+    width: 135px; border: none; border-bottom: 1px solid #9ca3af; background: transparent;
+    text-align: right; font-weight: 700; padding: 2px 4px;
+  }
+
+  .section-title {
+    background: var(--section-bg); color: var(--section-text); font-size: 11.5px; font-weight: 800;
+    text-transform: uppercase; padding: 5px 10px; border-left: 4px solid #111827;
+    margin: 12px 0 8px 0; letter-spacing: 0.4px;
+  }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px 16px; }
+  @media (max-width: 640px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+
+  .field { display: flex; flex-direction: column; gap: 2px; }
+  .field label { font-size: 11px; font-weight: 700; color: #374151; }
+  .field input, .field textarea, .field select {
+    width: 100%; border: 1px solid #d1d5db; border-radius: 4px; padding: 6px 8px;
+    font-size: var(--font-size-base); background: rgba(255,255,255,0.86); color: #111827;
+  }
+  .field textarea { resize: vertical; }
+
+  .photos-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin-top: 8px; }
+  .photo-card { border: 1px solid #cbd5e1; border-radius: 5px; padding: 4px; background: #fff; }
+  .photo-card img { width: 100%; height: 110px; object-fit: cover; border-radius: 3px; cursor: zoom-in; }
+
+  .total-box {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+    margin-top: 14px; padding: 10px 16px; border: 1.5px solid #111827; border-radius: 10px;
+    background: rgba(255,255,255,0.92);
+  }
+  .status-pill {
+    display: inline-block; padding: 2px 10px; border: 1px solid #6b7280; border-radius: 999px;
+    font-size: 11px; font-weight: 700; text-transform: uppercase; background: #f3f4f6;
+  }
+  .total-amount { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 800; }
+  .total-amount input {
+    width: 130px; border: none; border-bottom: 1.5px solid #111827; background: transparent;
+    text-align: right; font-size: 17px; font-weight: 800;
+  }
+
+  .signatures {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 36px; margin-top: 34px; text-align: center;
+  }
+  @media (max-width: 640px) { .signatures { grid-template-columns: 1fr; gap: 22px; } }
+  .sig-line { border-top: 1px solid #111827; padding-top: 6px; font-size: 12px; }
+  .sig-sub { font-size: 11px; color: #4b5563; }
+
+  .panel { background: #fff; border: 1px solid #d1d5db; border-radius: 6px; padding: 12px; max-height: 86vh; overflow-y: auto; }
+  .item { border: 1px solid #e5e7eb; border-radius: 5px; padding: 8px; margin-bottom: 8px; background: #f9fafb; }
+  .item-top { display: flex; justify-content: space-between; font-weight: 700; font-size: 12px; }
+
+  .modal-bg { display: none; position: fixed; inset: 0; background: rgba(17,24,39,0.6); z-index: 2000; align-items: center; justify-content: center; padding: 12px; }
+  .modal { background: #fff; border-radius: 8px; padding: 18px; width: 490px; max-width: 96vw; max-height: 90vh; overflow-y: auto; }
+  .lightbox { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.9); z-index: 3000; align-items: center; justify-content: center; padding: 16px; }
+  .lightbox img { max-width: 94vw; max-height: 84vh; object-fit: contain; }
+  .toast { position: fixed; bottom: 16px; right: 16px; background: #111827; color: #fff; padding: 9px 14px; border-radius: 6px; font-size: 12px; display: none; z-index: 4000; }
+
+  @media print {
+    @page { size: letter; margin: 10mm; }
+    body { background: #fff; }
+    .toolbar, .panel, .no-print, .modal-bg, .lightbox, .toast { display: none !important; }
+    .layout { display: block; margin: 0; padding: 0; max-width: none; }
+    .sheet { border: none; padding: 0; }
+    .field input, .field textarea, .field select { border: none; background: transparent; padding: 2px 0; }
+    .watermark-layer.active { display: flex !important; }
+    .watermark-layer img { opacity: var(--watermark-opacity) !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+</style>
+</head>
+<body>
+<div class="toolbar">
+  <div style="display:flex; align-items:center; gap:8px;">
+    <h1>SSA Soluciones PWA</h1>
+    <span class="status-chip" id="netStatus">Offline / IndexedDB</span>
+  </div>
+  <div class="actions">
+    <button class="btn btn-new" onclick="nuevo()">+ Nuevo</button>
+    <button class="btn btn-save" onclick="guardarLocal()">Guardar</button>
+    <button class="btn btn-sync" onclick="sincronizarConPC()">Sync PC</button>
+    <button class="btn btn-wa" onclick="enviarWhatsApp()">WhatsApp</button>
+    <button class="btn btn-print" onclick="window.print()">PDF / Imprimir</button>
+    <button class="btn btn-admin" onclick="abrirAdmin()">Panel / Estilo</button>
+  </div>
+</div>
+
+<div class="layout">
+  <div class="sheet panel-zone" id="hoja" data-panel="hoja">
+    <div class="watermark-layer" id="wmLayer"><img id="wmImg" src="./icons/icon-512.png" alt="Marca de agua"></div>
+    <input type="hidden" id="local_id" value="">
+
+    <div class="sheet-header panel-zone" data-panel="encabezado">
+      <div>
+        <h2 class="brand-title">SSA SOLUCIONES</h2>
+        <div class="meta-line">
+          <div><strong>ENCARGADO:</strong> ISC. SAUL FELICIANO SANCHEZ</div>
+          <div><strong>Cédula Prof.:</strong> 10061270</div>
+          <div><strong>Correo electrónico:</strong> isc.saul.feliciano@gmail.com</div>
+          <div><strong>Teléfono:</strong> 2361066144</div>
+        </div>
+      </div>
+      <div class="folio-box">
+        <div style="margin-bottom:8px;"><span class="doc-badge">Hoja de Servicio</span></div>
+        <div class="folio-row"><strong>No. de Servicio:</strong><input id="no_servicio" placeholder="M0187"></div>
+        <div class="folio-row"><strong>FECHA:</strong><input id="fecha" placeholder="DD/MM/AAAA"></div>
+        <div class="folio-row">
+          <strong>Estatus:</strong>
+          <select id="estatus_header" onchange="syncEstatus('header')">
+            <option value="">Sin estatus</option>
+            <option value="Pagado">Pagado</option>
+            <option value="Pendiente">Pendiente</option>
+            <option value="No Pagado">No Pagado</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel-zone" data-panel="cliente">
+      <div class="section-title">Datos del Cliente</div>
+      <div class="grid-2">
+        <div class="field"><label>Cliente</label><input id="cliente" placeholder="Nombre o empresa"></div>
+        <div class="field"><label>Contacto / Atención</label><input id="contacto_cliente" placeholder="Persona de contacto (opcional)"></div>
+        <div class="field"><label>Teléfono del Cliente (para WhatsApp)</label><input id="telefono_cliente" placeholder="Ej. 2361234567"></div>
+        <div class="field"><label>Correo del Cliente (para envío)</label><input id="correo_cliente" placeholder="cliente@correo.com"></div>
+      </div>
+    </div>
+
+    <div class="panel-zone" data-panel="descripcion">
+      <div class="section-title">Descripción del Servicio</div>
+      <div class="field"><textarea id="descripcion" rows="7" placeholder="Detalle del servicio realizado..."></textarea></div>
+    </div>
+
+    <div class="panel-zone" data-panel="comentarios">
+      <div class="section-title">Comentarios Adicionales</div>
+      <div class="field"><textarea id="comentarios" rows="2">Equipo se deja funcionando correctamente</textarea></div>
+    </div>
+
+    <div class="panel-zone" data-panel="fotos">
+      <div class="section-title">Evidencia Fotográfica</div>
+      <div class="no-print" style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <input type="file" id="fotoInput" accept="image/*" capture="environment" multiple style="display:none" onchange="agregarFotos(event)">
+        <button class="btn btn-new btn-sm" onclick="document.getElementById('fotoInput').click()">+ Cámara / Galería</button>
+        <span style="font-size:11px; color:#4b5563;">Toca una foto para ampliarla.</span>
+      </div>
+      <div class="photos-grid" id="galeria"></div>
+    </div>
+
+    <div class="panel-zone" data-panel="condiciones">
+      <div class="section-title">Condiciones Comerciales</div>
+      <div class="grid-2">
+        <div class="field"><label>Cuenta para depósitos BanCoppel</label><input id="cuenta_bancoppel" value="10180556074"></div>
+        <div class="field"><label>Cuenta depósitos Bancomer</label><input id="cuenta_bancomer" value="2871001442"></div>
+      </div>
+      <div class="grid-3" style="margin-top:8px;">
+        <div class="field"><label>Anticipos</label><input id="anticipos" value="Anticipos Negociados con el cliente"></div>
+        <div class="field"><label>Fecha de Servicio</label><input id="fecha_servicio" placeholder="DD/MM/AAAA"></div>
+        <div class="field"><label>Fecha de Cobro</label><input id="fecha_cobro" placeholder="DD/MM/AAAA"></div>
+      </div>
+    </div>
+
+    <div class="total-box panel-zone" data-panel="total">
+      <div style="display:flex; align-items:center; gap:8px;">
+        <strong style="font-size:12px;">ESTATUS:</strong>
+        <span class="status-pill" id="estatusBadge">Sin estatus</span>
+        <select id="estatus_pago" class="no-print" style="width:auto; margin-left:4px;" onchange="syncEstatus('box')">
+          <option value="">Sin estatus</option>
+          <option value="Pagado">Pagado</option>
+          <option value="Pendiente">Pendiente</option>
+          <option value="No Pagado">No Pagado</option>
+        </select>
+      </div>
+      <div class="total-amount">
+        <span>TOTAL $</span>
+        <input type="number" step="0.01" id="total" value="0.00">
+      </div>
+    </div>
+
+    <div class="signatures">
+      <div class="sig-line"><strong>Ing. Saul Feliciano Sanchez</strong><div class="sig-sub">Realizó</div></div>
+      <div class="sig-line"><div class="sig-sub" style="margin-top:14px;">Firma de Conformidad del Cliente</div></div>
+    </div>
+  </div>
+
+  <div class="panel panel-zone" data-panel="historial">
+    <h3 style="margin:0 0 8px 0; font-size:14.5px;">Historial Local (Móvil)</h3>
+    <div style="display:flex; gap:6px; margin-bottom:8px; flex-wrap:wrap;">
+      <button class="btn btn-save btn-sm" onclick="exportarJSON()">Exportar JSON</button>
+      <label class="btn btn-new btn-sm" style="cursor:pointer;">
+        Importar JSON <input type="file" accept=".json" style="display:none" onchange="importarJSON(event)">
+      </label>
+    </div>
+    <input id="buscar" placeholder="Buscar folio o cliente..." oninput="renderLista()" style="width:100%; padding:6px 8px; border:1px solid #cbd5e1; border-radius:4px; margin-bottom:8px;">
+    <div id="lista"></div>
+  </div>
+</div>
+
+<div class="modal-bg" id="modalAdmin">
+  <div class="modal">
+    <h3 style="margin:0 0 10px 0;">Configuración / Marca de Agua / Sync PC</h3>
+    <div class="section-title">Marca de Agua Centrada</div>
+    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+      <input type="file" id="wmInput" accept="image/*" onchange="subirMarcaAgua(event)">
+      <button class="btn btn-del btn-sm" onclick="usarLogoDefault()">Usar ícono SSA</button>
+    </div>
+    <div class="grid-2" style="margin-top:8px;">
+      <div class="field"><label>Expandir (%)</label><input type="range" id="wmSize" min="25" max="100" step="5" value="62" oninput="aplicarMarcaAgua()"></div>
+      <div class="field"><label>Opacidad</label><input type="range" id="wmOp" min="0.04" max="0.50" step="0.01" value="0.16" oninput="aplicarMarcaAgua()"></div>
+    </div>
+    <div class="section-title">Servidor PC (opcional)</div>
+    <div class="field"><label>URL</label><input id="pcServerUrl" placeholder="http://192.168.1.X:8765"></div>
+    <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:14px;">
+      <button class="btn btn-del btn-sm" onclick="cerrarAdmin()">Cerrar</button>
+      <button class="btn btn-save btn-sm" onclick="guardarConfigPWA()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<div class="lightbox" id="lightbox" onclick="this.style.display='none'"><img id="lbImg" src="" alt="Foto"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const DB_NAME = "ssa_pwa_db", STORE_SERV = "servicios", STORE_CFG = "config";
+let db, registros = [], fotos = [];
+let cfg = { watermark_image: "./icons/icon-512.png", watermark_size: "62", watermark_opacity: "0.16", pc_server_url: "" };
+
+function toast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg; t.style.display = "block";
+  setTimeout(() => t.style.display = "none", 3000);
+}
+function syncEstatus(src) {
+  const h = document.getElementById("estatus_header");
+  const p = document.getElementById("estatus_pago");
+  const val = src === "header" ? h.value : p.value;
+  h.value = val; p.value = val;
+  document.getElementById("estatusBadge").textContent = val || "Sin estatus";
+}
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = (e) => {
+      const d = e.target.result;
+      if (!d.objectStoreNames.contains(STORE_SERV)) d.createObjectStore(STORE_SERV, { keyPath: "id", autoIncrement: true });
+      if (!d.objectStoreNames.contains(STORE_CFG)) d.createObjectStore(STORE_CFG, { keyPath: "key" });
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+function getAllServ() {
+  return new Promise((resolve) => {
+    const tx = db.transaction(STORE_SERV, "readonly");
+    const req = tx.objectStore(STORE_SERV).getAll();
+    req.onsuccess = () => resolve((req.result || []).sort((a, b) => (b.id || 0) - (a.id || 0)));
+  });
+}
+function putServ(obj) {
+  return new Promise((resolve) => {
+    const tx = db.transaction(STORE_SERV, "readwrite");
+    const req = tx.objectStore(STORE_SERV).put(obj);
+    req.onsuccess = () => resolve(req.result);
+  });
+}
+function delServ(id) {
+  return new Promise((resolve) => {
+    const tx = db.transaction(STORE_SERV, "readwrite");
+    const req = tx.objectStore(STORE_SERV).delete(id);
+    req.onsuccess = () => resolve();
+  });
+}
+function saveCfgDB() {
+  return new Promise((resolve) => {
+    const tx = db.transaction(STORE_CFG, "readwrite");
+    tx.objectStore(STORE_CFG).put({ key: "main", value: cfg });
+    tx.oncomplete = () => resolve();
+  });
+}
+function loadCfgDB() {
+  return new Promise((resolve) => {
+    const tx = db.transaction(STORE_CFG, "readonly");
+    const req = tx.objectStore(STORE_CFG).get("main");
+    req.onsuccess = () => resolve(req.result ? req.result.value : null);
+  });
+}
+function aplicarMarcaAgua() {
+  const r = document.documentElement.style;
+  r.setProperty("--watermark-size", (cfg.watermark_size || "62") + "%");
+  r.setProperty("--watermark-opacity", cfg.watermark_opacity || "0.16");
+  const layer = document.getElementById("wmLayer");
+  const img = document.getElementById("wmImg");
+  if (cfg.watermark_image) { img.src = cfg.watermark_image; layer.classList.add("active"); }
+  else { layer.classList.remove("active"); }
+}
+function renderFotos() {
+  const g = document.getElementById("galeria"); g.innerHTML = "";
+  fotos.forEach((f, idx) => {
+    const div = document.createElement("div"); div.className = "photo-card";
+    div.innerHTML = `<img src="${f.dataUrl}" onclick="verFoto(${idx})"><button class="btn btn-del btn-sm no-print" style="margin-top:4px;width:100%" onclick="fotos.splice(${idx},1);renderFotos()">Quitar</button>`;
+    g.appendChild(div);
+  });
+}
+function verFoto(idx) { document.getElementById("lbImg").src = fotos[idx].dataUrl; document.getElementById("lightbox").style.display = "flex"; }
+function agregarFotos(e) {
+  Array.from(e.target.files || []).forEach(file => {
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const img = new Image();
+      img.onload = () => {
+        const maxW = 1000; let w = img.width, h = img.height;
+        if (w > maxW) { h = Math.round(h * maxW / w); w = maxW; }
+        const c = document.createElement("canvas"); c.width = w; c.height = h;
+        c.getContext("2d").drawImage(img, 0, 0, w, h);
+        fotos.push({ dataUrl: c.toDataURL("image/jpeg", 0.78), descripcion: "" });
+        renderFotos();
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+  e.target.value = "";
+}
+function nuevo() {
+  document.getElementById("local_id").value = "";
+  document.getElementById("no_servicio").value = "";
+  const d = new Date();
+  const hoy = `${String(d.getDate()).padStart(2,"0")}/${String(d.getMonth()+1).padStart(2,"0")}/${d.getFullYear()}`;
+  document.getElementById("fecha").value = hoy;
+  document.getElementById("fecha_servicio").value = hoy;
+  document.getElementById("fecha_cobro").value = "";
+  document.getElementById("cliente").value = "";
+  document.getElementById("contacto_cliente").value = "";
+  document.getElementById("telefono_cliente").value = "";
+  document.getElementById("correo_cliente").value = "";
+  document.getElementById("descripcion").value = "";
+  document.getElementById("comentarios").value = "Equipo se deja funcionando correctamente";
+  document.getElementById("cuenta_bancoppel").value = "10180556074";
+  document.getElementById("cuenta_bancomer").value = "2871001442";
+  document.getElementById("anticipos").value = "Anticipos Negociados con el cliente";
+  document.getElementById("total").value = "0.00";
+  document.getElementById("estatus_pago").value = "";
+  syncEstatus("box");
+  fotos = []; renderFotos();
+}
+async function guardarLocal() {
+  const obj = {
+    no_servicio: document.getElementById("no_servicio").value.trim(),
+    fecha: document.getElementById("fecha").value.trim(),
+    fecha_servicio: document.getElementById("fecha_servicio").value.trim(),
+    fecha_cobro: document.getElementById("fecha_cobro").value.trim(),
+    cliente: document.getElementById("cliente").value.trim(),
+    contacto_cliente: document.getElementById("contacto_cliente").value.trim(),
+    telefono_cliente: document.getElementById("telefono_cliente").value.trim(),
+    correo_cliente: document.getElementById("correo_cliente").value.trim(),
+    descripcion: document.getElementById("descripcion").value.trim(),
+    comentarios: document.getElementById("comentarios").value.trim(),
+    cuenta_bancoppel: document.getElementById("cuenta_bancoppel").value.trim(),
+    cuenta_bancomer: document.getElementById("cuenta_bancomer").value.trim(),
+    anticipos: document.getElementById("anticipos").value.trim(),
+    estatus_pago: document.getElementById("estatus_pago").value,
+    total: parseFloat(document.getElementById("total").value) || 0,
+    fotos_json: JSON.stringify(fotos),
+    realizo: "Ing. Saul Feliciano Sanchez"
+  };
+  const existingId = document.getElementById("local_id").value;
+  if (existingId) obj.id = Number(existingId);
+  const id = await putServ(obj);
+  document.getElementById("local_id").value = id;
+  registros = await getAllServ(); renderLista(); toast("Guardado en IndexedDB");
+}
+function cargar(id) {
+  const s = registros.find(x => x.id === id); if (!s) return;
+  document.getElementById("local_id").value = s.id;
+  document.getElementById("no_servicio").value = s.no_servicio || "";
+  document.getElementById("fecha").value = s.fecha || "";
+  document.getElementById("fecha_servicio").value = s.fecha_servicio || s.fecha || "";
+  document.getElementById("fecha_cobro").value = s.fecha_cobro || "";
+  document.getElementById("cliente").value = s.cliente || "";
+  document.getElementById("contacto_cliente").value = s.contacto_cliente || "";
+  document.getElementById("telefono_cliente").value = s.telefono_cliente || "";
+  document.getElementById("correo_cliente").value = s.correo_cliente || "";
+  document.getElementById("descripcion").value = s.descripcion || "";
+  document.getElementById("comentarios").value = s.comentarios || "";
+  document.getElementById("cuenta_bancoppel").value = s.cuenta_bancoppel || "10180556074";
+  document.getElementById("cuenta_bancomer").value = s.cuenta_bancomer || "2871001442";
+  document.getElementById("anticipos").value = s.anticipos || "Anticipos Negociados con el cliente";
+  document.getElementById("total").value = s.total || 0;
+  document.getElementById("estatus_pago").value = s.estatus_pago || "";
+  syncEstatus("box");
+  try { fotos = JSON.parse(s.fotos_json || "[]"); } catch { fotos = []; }
+  renderFotos();
+}
+async function borrar(id) { await delServ(id); registros = await getAllServ(); renderLista(); toast("Registro eliminado"); }
+function renderLista() {
+  const q = document.getElementById("buscar").value.toLowerCase();
+  const cont = document.getElementById("lista"); cont.innerHTML = "";
+  registros.filter(s => (s.no_servicio || "").toLowerCase().includes(q) || (s.cliente || "").toLowerCase().includes(q)).forEach(s => {
+    const div = document.createElement("div"); div.className = "item";
+    div.innerHTML = `<div class="item-top"><span>#${s.no_servicio || "S/N"}</span><span>$${Number(s.total || 0).toFixed(2)}</span></div>
+      <div style="font-size:12px; margin:2px 0;">${s.cliente || "Sin cliente"} · <small>${s.fecha || ""}</small></div>
+      <div style="display:flex; gap:5px; margin-top:6px;">
+        <button class="btn btn-new btn-sm" onclick="cargar(${s.id})">Editar</button>
+        <button class="btn btn-del btn-sm" onclick="borrar(${s.id})">Borrar</button>
+      </div>`;
+    cont.appendChild(div);
+  });
+}
+function exportarJSON() {
+  const blob = new Blob([JSON.stringify(registros, null, 2)], { type: "application/json" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "respaldo_servicios_pwa.json"; a.click();
+}
+async function importarJSON(e) {
+  const file = e.target.files[0]; if (!file) return;
+  const raw = JSON.parse(await file.text());
+  const arr = Array.isArray(raw) ? raw : (Array.isArray(raw.servicios) ? raw.servicios : []);
+  if (!arr.length) { toast("JSON sin registros válidos"); return; }
+  for (const r of arr) { const copy = Object.assign({}, r); delete copy.id; await putServ(copy); }
+  registros = await getAllServ(); renderLista(); toast(`Importados ${arr.length} registros`); e.target.value = "";
+}
+async function sincronizarConPC() {
+  const base = (cfg.pc_server_url || "").trim().replace(/\/+$/, "");
+  if (!base) { abrirAdmin(); return; }
+  try {
+    const resp = await fetch(`${base}/api/servicios`); if (!resp.ok) throw new Error("HTTP " + resp.status);
+    const pcRows = await resp.json();
+    const existentes = new Set(registros.map(r => `${r.no_servicio}|${r.fecha}|${r.cliente}`));
+    let agregados = 0;
+    for (const r of pcRows) {
+      const key = `${r.no_servicio}|${r.fecha}|${r.cliente}`;
+      if (!existentes.has(key)) { const copy = Object.assign({}, r); delete copy.id; await putServ(copy); agregados++; }
+    }
+    registros = await getAllServ(); renderLista();
+    document.getElementById("netStatus").textContent = "Conectado PC";
+    toast(`Sincronizado: ${agregados} nuevos`);
+  } catch {
+    document.getElementById("netStatus").textContent = "Offline / IndexedDB";
+    toast("Sin conexión con servidor PC");
+  }
+}
+function enviarWhatsApp() {
+  const folio = document.getElementById("no_servicio").value || "-";
+  const cli = document.getElementById("cliente").value || "-";
+  const tot = Number(document.getElementById("total").value || 0).toFixed(2);
+  let tel = (document.getElementById("telefono_cliente").value || "").replace(/\D/g, "");
+  if (tel.length === 10) tel = "52" + tel;
+  const msg = encodeURIComponent(`*SSA SOLUCIONES — HOJA DE SERVICIO*\nFolio: *${folio}*\nCliente: *${cli}*\nTotal: *$${tot}*`);
+  window.open(tel ? `https://wa.me/${tel}?text=${msg}` : `https://wa.me/?text=${msg}`, "_blank");
+}
+function abrirAdmin() {
+  document.getElementById("wmSize").value = cfg.watermark_size || "62";
+  document.getElementById("wmOp").value = cfg.watermark_opacity || "0.16";
+  document.getElementById("pcServerUrl").value = cfg.pc_server_url || "";
+  document.getElementById("modalAdmin").style.display = "flex";
+}
+function cerrarAdmin() { document.getElementById("modalAdmin").style.display = "none"; }
+function subirMarcaAgua(e) {
+  const f = e.target.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = (ev) => { cfg.watermark_image = ev.target.result; aplicarMarcaAgua(); };
+  r.readAsDataURL(f);
+}
+function usarLogoDefault() { cfg.watermark_image = "./icons/icon-512.png"; aplicarMarcaAgua(); }
+async function guardarConfigPWA() {
+  cfg.watermark_size = document.getElementById("wmSize").value;
+  cfg.watermark_opacity = document.getElementById("wmOp").value;
+  cfg.pc_server_url = document.getElementById("pcServerUrl").value.trim();
+  await saveCfgDB(); cerrarAdmin(); toast("Ajustes guardados");
+}
+window.onload = async () => {
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
+  db = await openDB();
+  const savedCfg = await loadCfgDB(); if (savedCfg) cfg = Object.assign(cfg, savedCfg);
+  aplicarMarcaAgua();
+  registros = await getAllServ(); renderLista(); nuevo();
+};
+</script>
+</body>
+</html>
